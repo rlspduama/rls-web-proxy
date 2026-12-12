@@ -5,6 +5,10 @@
   "outputDirectory": "public",
   "rewrites": [
     {
+      "source": "/",
+      "destination": "https://fallback.rls.dpdns.org/"
+    },
+    {
       "source": "/:path*",
       "destination": "https://fallback.rls.dpdns.org/:path*"
     }
