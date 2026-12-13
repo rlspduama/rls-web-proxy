@@ -43,4 +43,4 @@ Report suspected proxy vulnerabilities privately to `contact@rls.pduamamjonga.ac
 
 ## License
 
-No reuse license has been selected yet. The proxy configuration and the RLS application/content may have separate owners and rights.
+Original RLS-owned work in this repository is reserved; see [LICENSE](LICENSE). The proxy configuration, application, third-party components, and cultural materials may have different owners and rights.
