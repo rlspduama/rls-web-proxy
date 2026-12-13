@@ -1,21 +1,46 @@
-# rls-web-proxy
+# RLS Web Proxy
 
-Lightweight Vercel reverse proxy and TLS termination layer for the Rabha Literary Society (PDUAM, Amjonga) digital platform (`https://rls.pduamamjonga.ac.in` and `https://rls.pduamamjonga.in`).
+Small Vercel reverse-proxy project for the Rabha Literary Society’s official web application. The proxy forwards institutional domain requests to the Cloudflare-hosted `rls-web` application at `https://fallback.rls.dpdns.org`.
 
-- All application logic, D1, KV, R2, and authentication run on Cloudflare Workers (`rls-web` via `https://fallback.rls.dpdns.org`).
-- Zero application frameworks, zero runtime dependencies, and zero serverless functions.
+This repository contains the proxy configuration and static Vercel output only. Application routes, authentication, database access, and media storage belong to the Cloudflare projects.
 
-## Architecture & Canonical Proxy Behavior
+## Request flow
 
-- `vercel.json` rewrites `/` and `/:path*` to `https://fallback.rls.dpdns.org/:path*` and attaches baseline security headers (`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN`).
-- Vercel forwards `x-forwarded-host`, `x-forwarded-for`, and `x-vercel-id` to Cloudflare Workers.
-- In `rls-web`, `resolvePublicOrigin()` validates `x-forwarded-host` against an explicit trusted allowlist, and `X-Robots-Tag: noindex, nofollow` is applied on non-canonical infrastructure hosts (`fallback.rls.dpdns.org`, `*.workers.dev`, `*.vercel.app`).
-- If `PROXY_SHARED_SECRET` is configured in `rls-web`, `getClientIp()` and host-header trust require a matching `x-rls-proxy-secret` header so `x-vercel-id` cannot be spoofed.
+```text
+Visitor → institutional domain → Vercel proxy → fallback.rls.dpdns.org → rls-web Worker
+```
 
-## Deployment & Rollback
+`vercel.json` rewrites `/` and all other paths to the matching path on the fallback Worker origin. It also sets baseline response headers:
 
-- **Deploy:** Push to the `main` branch (auto-deployed by Vercel) or run `vercel --prod` from this directory.
-- **Verify:**
-  - `curl -I https://rls.pduamamjonga.ac.in/` returns `200` with `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `X-Frame-Options: SAMEORIGIN`, and does **not** include `X-Robots-Tag: noindex, nofollow`.
-  - `curl -I https://fallback.rls.dpdns.org/` includes `X-Robots-Tag: noindex, nofollow`.
-- **Rollback:** Promote the previous deployment in the Vercel dashboard (`vercel rollback`) or revert the commit in git and push to `main`.
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `X-Frame-Options: SAMEORIGIN`
+
+The Worker validates forwarded host information against its trusted-origin allowlist and marks infrastructure hostnames as `noindex`. If a shared proxy secret is configured in `rls-web`, configure the proxy to send the expected `x-rls-proxy-secret` header before enabling that requirement.
+
+## Deployment
+
+The Vercel project serves this repository’s `public/` directory and reads `vercel.json`. Keep the project connected to the intended `main` branch in Vercel. This is a separate deployment from the Cloudflare Worker and must not be replaced by publishing the application from this repository.
+
+There are no application dependencies or build step. Review changes to `vercel.json` carefully because they affect every path forwarded through the institutional domains.
+
+## Verification
+
+```sh
+curl -I https://rls.pduamamjonga.ac.in/
+curl -I https://fallback.rls.dpdns.org/
+```
+
+The canonical institutional site should not receive `X-Robots-Tag: noindex, nofollow`. The infrastructure fallback host should remain excluded from search indexing. The proxy should retain the baseline security headers listed above.
+
+## Rollback
+
+Use Vercel’s deployment history to restore a previously working proxy deployment, or revert the relevant commit and allow the connected `main` branch to redeploy.
+
+## Security reports
+
+Report suspected proxy vulnerabilities privately to `contact@rls.pduamamjonga.ac.in`. Do not include secrets, student records, or private documents in public issues.
+
+## License
+
+No reuse license has been selected yet. The proxy configuration and the RLS application/content may have separate owners and rights.
